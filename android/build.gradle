@@ -9,7 +9,7 @@ buildscript {
     }
     repositories {
         google()
-        mavenCentral()
+        mavenCentral() // Keep only these two!
     }
     dependencies {
         classpath("com.android.tools.build:gradle")
@@ -17,5 +17,18 @@ buildscript {
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
     }
 }
-
+plugins {
+    id("com.google.gms.google-services") version "4.4.2" apply false
+}
 apply plugin: "com.facebook.react.rootproject"
+
+// Safe block for modern Gradle 9.3+ environments
+// Safely inject compileSdk configurations into older libraries
+subprojects { subproject ->
+    plugins.withType(com.android.build.gradle.BasePlugin).configureEach {
+        subproject.android {
+            compileSdk = 36
+            buildToolsVersion = "36.0.0"
+        }
+    }
+}
