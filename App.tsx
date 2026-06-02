@@ -116,21 +116,47 @@ function App(): React.JSX.Element {
     setIsListening(false);
   };
 
-  // Function to push converted text to the cloud
-  const saveToFirebase = async (textToUpload: string) => {
+  // Dual-Channel Upload Pipeline: Firestore + Google Sheets (via Apps Script)
+  const saveToCloudChannels = async (textToUpload: string) => {
     if (!textToUpload || !textToUpload.trim()) return;
+    const cleanText = textToUpload.trim();
     
+    // ------------------------------------------------------------
+    // CHANNEL 1: Write to Firestore (Keeps phone UI historical list working)
+    // ------------------------------------------------------------
     try {
       await firestore()
         .collection('transcripts')
         .add({
-          text: textToUpload.trim(),
-          createdAt: firestore.FieldValue.serverTimestamp(), // Automatic cloud database timestamp
+          text: cleanText,
+          createdAt: firestore.FieldValue.serverTimestamp(),
         });
       console.log('🎉 Text successfully uploaded to Firestore!');
     } catch (error) {
       console.error('❌ Error uploading to Firestore: ', error);
-      setErrorStatus('Failed to sync data to the cloud.');
+      setErrorStatus('Failed to sync data to Firestore.');
+    }
+
+    // ------------------------------------------------------------
+    // CHANNEL 2: Write Directly to Google Sheet (Bypassing Make.com)
+    // ------------------------------------------------------------
+    try {
+      // ⚠️ REPLACE THIS STRING WITH YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL
+      const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzNApNe-Rtp_lbFYEaosGbx68-ooZF92VFUTCnxMHoC9J3O98Es5_y_wZ-kkQpSsqQhwA/exec';
+      
+      await fetch(GOOGLE_APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain', // Using text/plain prevents CORS issues with Apps Script Redirects
+        },
+        body: JSON.stringify({
+          text: cleanText,
+          timestamp: new Date().toISOString()
+        }),
+      });
+      console.log('📈 Pushed directly to Google Sheet via Apps Script!');
+    } catch (error) {
+      console.error('❌ Error uploading to Google Sheets: ', error);
     }
   };
 
@@ -139,8 +165,8 @@ function App(): React.JSX.Element {
       const liveText = e.value[0]; // Grab the top high-confidence text match
       setRecognizedText(liveText); 
       
-      // Trigger the cloud upload automatically
-      saveToFirebase(liveText);
+      // Trigger both cloud targets in parallel
+      saveToCloudChannels(liveText);
     }
   };
 
